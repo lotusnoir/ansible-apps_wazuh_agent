@@ -13,7 +13,7 @@
 - name: "Redhat | Import a key from a url"
   ansible.builtin.rpm_key:
     state: present
-    key: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    key: "{{ wazuh_repository_key_url }}"
 
 - name: "Redhat | Copy repo informations"
   ansible.builtin.copy:
@@ -21,10 +21,10 @@
     content: |
       [wazuh_repo]
       gpgcheck=1
-      gpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH
+      gpgkey={{ wazuh_repository_key_url }}
       enabled=1
       name=Wazuh repository
-      baseurl=https://packages.wazuh.com/{{ wazuh_version }}/yum/
+      baseurl={{ wazuh_repository_url }}/{{ wazuh_version }}/yum/
       protect=1
     mode: "0644"
 
@@ -52,34 +52,21 @@
   retries: 12
   delay: 10
   until: __pkg_result is success
-  environment:
-    WAZUH_MANAGER: "{{ wazuh_manager_ip }}"
-    WAZUH_MANAGER_PORT: "{{ wazuh_manager_port }}"
-    WAZUH_PROTOCOL: "{{ wazuh_manager_protocol }}"
-    WAZUH_REGISTRATION_SERVER: "{{ wazuh_registration_server }}"
-    WAZUH_REGISTRATION_PORT: "{{ wazuh_registration_port }}"
-    WAZUH_REGISTRATION_PASSWORD: "{{ wazuh_registration_password }}"
-    WAZUH_KEEP_ALIVE_INTERVAL: "{{ wazuh_keep_alive_interval }}"
-    WAZUH_TIME_RECONNECT: "{{ wazuh_time_reconnect }}"
-    WAZUH_REGISTRATION_CA: "{{ wazuh_registration_ca_path }}"
-    WAZUH_REGISTRATION_CERTIFICATE: "{{ wazuh_registration_certificate_path }}"
-    WAZUH_REGISTRATION_KEY: "{{ wazuh_registration_key_path }}"
-    WAZUH_AGENT_NAME: "{{ wazuh_agent_name }}"
-    WAZUH_AGENT_GROUP: "{{ wazuh_agent_group }}"
-    ENROLLMENT_DELAY: "{{ wazuh_enrollment_delay }}"
-  when: not wazuh_agent_dl_only | bool
+  environment: "{{ __wazuh_agent_environment }}"
+  when:
+    - not wazuh_agent_dl_only | bool
+    - not (ansible_check_mode and not __wazuh_agent_bin.stat.exists)
 
-- name: "Redhat | Install yum-downloadonly"
+- name: "Redhat | Download only wazuh-agent package"
   ansible.builtin.dnf:
-    name: yum-downloadonly
+    name: wazuh-agent
     state: present
+    download_only: true
   register: __pkg_result
   retries: 12
   delay: 10
   until: __pkg_result is success
-  when: wazuh_agent_dl_only | bool
-
-- name: "Redhat | Download only wazuh-agent package"
-  ansible.builtin.command: yum install --downloadonly wazuh-agent
   changed_when: false
-  when: wazuh_agent_dl_only | bool
+  when:
+    - wazuh_agent_dl_only | bool
+    - not ansible_check_mode

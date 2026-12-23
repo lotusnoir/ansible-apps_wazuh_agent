@@ -2,6 +2,7 @@
 default_language_version:
   python: python3
 repos:
+  # Files
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -11,46 +12,68 @@ repos:
       - id: mixed-line-ending
       - id: fix-byte-order-marker
       - id: check-merge-conflict
+      - id: check-case-conflict
       - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+        exclude: \.j2$
       - id: check-symlinks
+      - id: destroyed-symlinks
       - id: detect-private-key
+      - id: check-json
       - id: check-yaml
-        files: .*\.(yaml|yml)$
+        args: [--allow-multiple-documents]
 
   # Lint: Markdown
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.42.0
+    rev: v0.50.1
     hooks:
       - id: markdownlint
-        args: ["--fix", "--disable", "MD013 MD033"]
+        exclude: ^CHANGELOG\.md$  # generated from the commits
+        language_version: 24.24.0  # needs a recent Node: provided by pre-commit, whatever the machine has
+        # "--" is required: without it the file names are taken for rules, and nothing is checked
+        args: ["--fix", "--disable", "MD013", "MD033", "MD037", "MD059", "MD060", "--"]
 
   # Lint: YAML
   - repo: https://github.com/adrienverge/yamllint
-    rev: v1.35.1
+    rev: v1.38.0
     hooks:
       - id: yamllint
-        files: \.(yaml|yml)$
-        types: [file, yaml]
-        entry: yamllint --strict -f parsable
+        args: [--strict, -f, parsable]
+
+  # Lint: GitLab CI
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 0.40.0
+    hooks:
+      - id: check-gitlab-ci
+
+  # Lint: scripts
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
+    hooks:
+      - id: shellcheck
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--select, "E9,F,B"]  # real errors only, not style
 
   # Lint: Ansible
-  - repo: https://github.com/ansible-community/ansible-lint
-    rev: v25.7.0
+  - repo: https://github.com/ansible/ansible-lint
+    rev: v26.11.1
     hooks:
       - id: ansible-lint
-        files: \.(yaml|yml)$
-        entry: ansible-lint --force-color
-        exclude: ^molecule/
+        language_version: python3  # the hook asks for the latest Python, not always installed
 
-  - repo: https://github.com/robertdebock/pre-commit
-    rev: v1.5.2
+  # Role: handlers, included files, templates, unused variables, facts
+  - repo: local
     hooks:
-      - id: ansible_role_find_unused_variable
-      - id: ansible_role_find_empty_files
-      - id: ansible_role_find_empty_directories
-      # - id: ansible_role_fix_readability
-      - id: ansible_role_find_undefined_handlers
-      - id: ansible_role_find_unquoted_values
+      - id: check-role
+        name: Check the consistency of the role
+        entry: python .pre-commit-hooks/check_role.py
+        language: python
+        additional_dependencies: [pyyaml==6.0.3, jinja2==3.1.6]
+        pass_filenames: false
+        always_run: true
 
   # Secu: Detect secrets
   - repo: local
@@ -63,6 +86,6 @@ repos:
         stages: ["pre-commit", "pre-push"]
 
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
+    rev: v8.30.1
     hooks:
       - id: gitleaks

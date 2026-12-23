@@ -1,6 +1,12 @@
 ---
+# Nothing to install before the test
+prerun: false
+
 dependency:
   name: galaxy
+  options:
+    role-file: requirements.yml
+    requirements-file: ""   # suppress collection install entirely if unsupported by your molecule_plugins version
 
 driver:
   name: docker
@@ -8,24 +14,23 @@ driver:
 scenario:
   name: ubuntu22
   test_sequence:
-    - cleanup
     - destroy
-    - syntax
     - create
-    - prepare
     - converge
     - idempotence
-    - side_effect
-    - cleanup
+    - verify
     - destroy
 
 platforms:
   - name: apps-wazuh-agent-ubuntu22
     image: lotusnoir/ansible_molecule_test_images:ubuntu22
+    pull: false
     command: ${MOLECULE_DOCKER_COMMAND:-""}
     cgroupns_mode: host
     pre_build_image: true
     privileged: true
+    security_opts:
+      - apparmor:unconfined
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
 
@@ -40,13 +45,13 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true
       ssh_args: -o ControlMaster=auto -o ControlPersist=600s
   log: true
   playbooks:
-    prepare: prepare.yml
     converge: playbook.yml
 
 verifier:

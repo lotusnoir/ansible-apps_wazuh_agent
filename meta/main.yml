@@ -2,38 +2,36 @@
 galaxy_info:
   author: lotusnoir
   role_name: apps_wazuh_agent
-  description: "Install and configure wazuh_agent"
+  description: "Installs the Wazuh security agent from the official apt/yum repository on Linux and enrolls it: the enrollment parameters are given as environment variables to the package installation scripts."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 
   platforms:
     - name: "Ubuntu"
       versions:
-        - "focal"
         - "jammy"
         - "noble"
         - "resolute"
     - name: "Debian"
       versions:
-        - "buster"
-        - "bullseye"
         - "bookworm"
+        - "bullseye"
         - "trixie"
     - name: "Rocky"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "OracleLinux"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
     - name: "RedHat"
       versions:
+        - "10"
         - "8"
         - "9"
-        - "10"
 
   galaxy_tags:
     - security

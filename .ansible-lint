@@ -1,7 +1,6 @@
 ---
 skip_list:
-  - '106'
-  - '401'
-  - 'schema'
-  - 'yaml[line-length]'
-  - command-instead-of-module
+  - latest[git]
+  - schema[meta]  # does not know the recent versions of Oracle Linux
+  - yaml[line-length]
+  - yaml[commas]

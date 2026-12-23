@@ -1,32 +1,30 @@
 ---
+# Nothing to install before the test
+prerun: false
+
 dependency:
   name: galaxy
+  options:
+    role-file: requirements.yml
+    requirements-file: ""   # suppress collection install entirely if unsupported by your molecule_plugins version
+
 driver:
   name: docker
+
 scenario:
   name: all
   test_sequence:
     - destroy
     - create
-    - prepare
     - converge
     - idempotence
-    # - verify
+    - verify
     - destroy
 
 platforms:
-  - name: apps-wazuh-agent-ubuntu20
-    image: lotusnoir/ansible_molecule_test_images:ubuntu20
-    pre_build_image: true
-    cgroupns_mode: host
-    privileged: true
-    capabilities: ["NET_ADMIN"]
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-    groups:
-      - python3
   - name: apps-wazuh-agent-ubuntu22
     image: lotusnoir/ansible_molecule_test_images:ubuntu22
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -36,6 +34,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-ubuntu24
     image: lotusnoir/ansible_molecule_test_images:ubuntu24
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -45,6 +44,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-ubuntu26
     image: lotusnoir/ansible_molecule_test_images:ubuntu26
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -54,6 +54,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-debian12
     image: lotusnoir/ansible_molecule_test_images:debian12
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -63,15 +64,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-debian11
     image: lotusnoir/ansible_molecule_test_images:debian11
-    pre_build_image: true
-    cgroupns_mode: host
-    privileged: true
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-    groups:
-      - python3
-  - name: apps-wazuh-agent-debian10
-    image: lotusnoir/ansible_molecule_test_images:debian10
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -81,6 +74,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-debian13
     image: lotusnoir/ansible_molecule_test_images:debian13
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -90,6 +84,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-rocky10
     image: lotusnoir/ansible_molecule_test_images:rocky10
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -99,6 +94,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-rocky8
     image: lotusnoir/ansible_molecule_test_images:rocky8
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -108,6 +104,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-rocky9
     image: lotusnoir/ansible_molecule_test_images:rocky9
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -117,6 +114,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-oraclelinux10
     image: lotusnoir/ansible_molecule_test_images:oraclelinux10
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -126,6 +124,7 @@ platforms:
       - python3
   - name: apps-wazuh-agent-oraclelinux8
     image: lotusnoir/ansible_molecule_test_images:oraclelinux8
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -135,6 +134,37 @@ platforms:
       - python3
   - name: apps-wazuh-agent-oraclelinux9
     image: lotusnoir/ansible_molecule_test_images:oraclelinux9
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-wazuh-agent-redhat10
+    image: lotusnoir/ansible_molecule_test_images:redhat10
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-wazuh-agent-redhat8
+    image: lotusnoir/ansible_molecule_test_images:redhat8
+    pull: false
+    pre_build_image: true
+    cgroupns_mode: host
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - python3
+  - name: apps-wazuh-agent-redhat9
+    image: lotusnoir/ansible_molecule_test_images:redhat9
+    pull: false
     pre_build_image: true
     cgroupns_mode: host
     privileged: true
@@ -154,25 +184,18 @@ provisioner:
       callbacks_enabled: timer, profile_tasks, profile_roles
       verbosity: 3
       forks: 20
+      pipelining: true
       host_key_checking: false
     ssh_connection:
       pipelining: true
       ssh_args: -o ControlMaster=auto -o ControlPersist=600s
   log: true
   playbooks:
-    prepare: prepare.yml
     converge: playbook.yml
   inventory:
     group_vars:
       python3:
         ansible_python_interpreter: /usr/bin/python3
-    host_vars:
-      bullseye:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      bookworm:
-        ansible_python_interpreter: "/usr/bin/python3.9"
-      trixie:
-        ansible_python_interpreter: "/usr/bin/python3.9"
 
 verifier:
   name: ansible

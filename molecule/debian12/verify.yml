@@ -1,0 +1,33 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    - name: Collect services as facts
+      ansible.builtin.service_facts:
+
+    - name: Read agent configuration
+      ansible.builtin.slurp:
+        src: /var/ossec/etc/ossec.conf
+      register: __wazuh_conf
+
+    - name: Stat enrollment password
+      ansible.builtin.stat:
+        path: /var/ossec/etc/authd.pass
+      register: __wazuh_pass
+
+    - name: Check agent daemon is running
+      ansible.builtin.command: pgrep -f /var/ossec/bin/wazuh-agentd
+      changed_when: false
+
+    - name: Check service, enrollment configuration and rights
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['wazuh-agent.service'].state == 'running'
+          - ansible_facts.services['wazuh-agent.service'].status == 'enabled'
+          - "'<address>127.0.0.1</address>' in (__wazuh_conf.content | b64decode)"
+          - "'<groups>molecule</groups>' in (__wazuh_conf.content | b64decode)"
+          - __wazuh_pass.stat.exists
+          - __wazuh_pass.stat.mode[-1] == '0'

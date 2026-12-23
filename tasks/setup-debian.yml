@@ -1,43 +1,46 @@
 ---
-- name: "Debian | Install gnupg"
+- name: "Debian | Install ca-certificates"
   ansible.builtin.package:
-    name: "gnupg"
+    name: ca-certificates
     state: present
   register: __pkg_result
   retries: 12
   delay: 10
   until: __pkg_result is success
 
-- name: "Debian | Remove old wazuh apt signing key"
-  ansible.builtin.apt_key:
-    url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
-    keyring: /etc/apt/trusted.gpg
-    state: absent
-  when:
-    - wazuh_repository is not defined
-    - ansible_facts.distribution == 'Debian' and ansible_facts.distribution_major_version <= '11'
-
-- name: "Debian | Add wazuh apt signing key"
-  ansible.builtin.get_url:
-    url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
-    dest: /etc/apt/trusted.gpg.d/wazuh.asc
-    mode: '0644'
-    force: true
+- name: "Debian | Official repository"
   when: wazuh_repository is not defined
+  block:
+    - name: "Debian | Ensure key directory exists"
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
-- name: "Debian | Add wazuh repo to apt list"
-  ansible.builtin.apt_repository:
-    repo: "deb https://packages.wazuh.com/{{ wazuh_version }}/apt/ stable main"
-    state: present
-    filename: wazuh
-  when: wazuh_repository is not defined
+    - name: "Debian | Add wazuh apt signing key"
+      ansible.builtin.get_url:
+        url: "{{ wazuh_repository_key_url }}"
+        dest: /etc/apt/keyrings/wazuh.asc
+        mode: '0644'
+        force: true
 
+    # Previous versions of this role trusted this key for every repository
+    - name: "Debian | Remove key trusted for every repository"
+      ansible.builtin.file:
+        path: /etc/apt/trusted.gpg.d/wazuh.asc
+        state: absent
+
+# The whole file is managed: the previous repository is replaced when wazuh_version changes
 - name: "Debian | Add wazuh repo to apt list"
-  ansible.builtin.apt_repository:
-    repo: "{{ wazuh_repository }}"
-    state: present
-    filename: wazuh
-  when: wazuh_repository is defined and wazuh_repository|length > 0
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/wazuh.list
+    content: "{{ wazuh_repository | default('deb [signed-by=/etc/apt/keyrings/wazuh.asc] ' ~ wazuh_repository_url ~ '/' ~ wazuh_version ~ '/apt/ stable main') }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: wazuh_repository is not defined or wazuh_repository | length > 0
 
 - name: "Debian | Uninstall wazuh-agent package"
   ansible.builtin.apt:
@@ -56,33 +59,30 @@
     state: absent
   when: wazuh_agent_reinstall|bool
 
-- name: "Debian | Download only wazuh-agent package"
-  ansible.builtin.command: apt install --download-only wazuh-agent
-  changed_when: false
-  when: wazuh_agent_dl_only|bool
-
-- name: "Debian | Install wazuh-agent package"
-  ansible.builtin.package:
-    name: "wazuh-agent"
-    state: present
-    update_cache: 'yes'
+- name: "Debian | Update apt cache"
+  ansible.builtin.apt:
+    update_cache: true
   register: __pkg_result
   retries: 12
   delay: 10
   until: __pkg_result is success
-  environment:
-    WAZUH_MANAGER: "{{ wazuh_manager_ip }}"
-    WAZUH_MANAGER_PORT: "{{ wazuh_manager_port }}"
-    WAZUH_PROTOCOL: "{{ wazuh_manager_protocol }}"
-    WAZUH_REGISTRATION_SERVER: "{{ wazuh_registration_server }}"
-    WAZUH_REGISTRATION_PORT: "{{ wazuh_registration_port }}"
-    WAZUH_REGISTRATION_PASSWORD: "{{ wazuh_registration_password }}"
-    WAZUH_KEEP_ALIVE_INTERVAL: "{{ wazuh_keep_alive_interval }}"
-    WAZUH_TIME_RECONNECT: "{{ wazuh_time_reconnect }}"
-    WAZUH_REGISTRATION_CA: "{{ wazuh_registration_ca_path }}"
-    WAZUH_REGISTRATION_CERTIFICATE: "{{ wazuh_registration_certificate_path }}"
-    WAZUH_REGISTRATION_KEY: "{{ wazuh_registration_key_path }}"
-    WAZUH_AGENT_NAME: "{{ wazuh_agent_name }}"
-    WAZUH_AGENT_GROUP: "{{ wazuh_agent_group }}"
-    ENROLLMENT_DELAY: "{{ wazuh_enrollment_delay }}"
-  when: not wazuh_agent_dl_only|bool
+  changed_when: false
+
+# The apt module cannot only download a package
+- name: "Debian | Download only wazuh-agent package"  # noqa: command-instead-of-module
+  ansible.builtin.command: apt-get install --yes --download-only wazuh-agent
+  changed_when: false
+  when: wazuh_agent_dl_only|bool
+
+- name: "Debian | Install wazuh-agent package"
+  ansible.builtin.apt:
+    name: "wazuh-agent"
+    state: present
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
+  environment: "{{ __wazuh_agent_environment }}"
+  when:
+    - not wazuh_agent_dl_only|bool
+    - not (ansible_check_mode and not __wazuh_agent_bin.stat.exists)

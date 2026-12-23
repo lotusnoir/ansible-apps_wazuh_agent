@@ -5,16 +5,18 @@
     file: "{{ role_path }}/meta/main.yml"
 
 ### Check supported distribution
+# Never fails and never ends the host: an unsupported distribution only skips this role (see main.yml)
 - name: Test if distrib is supported by role
-  block:
-    - name: Test if distrib is supported by role
-      ansible.builtin.assert:
-        that:
-          - ansible_facts.distribution in galaxy_info.platforms|json_query('[].name')
-          - (ansible_facts.distribution_release in (galaxy_info.platforms| selectattr('name', 'match', ansible_facts.distribution)| list|first).versions) or
-            (ansible_facts.distribution_major_version in (galaxy_info.platforms| selectattr('name', 'match', ansible_facts.distribution)| list|first).versions)
-        fail_msg: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }} not supported."
-        success_msg: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }} is supported. Continue play."
-  rescue:
-    - name: Distribution not supported
-      ansible.builtin.meta: end_host
+  ansible.builtin.set_fact:
+    __apps_wazuh_agent_supported: >-
+      {{ (galaxy_info.platforms
+          | selectattr('name', 'equalto', ansible_facts.distribution)
+          | map(attribute='versions') | flatten
+          | intersect([ansible_facts.distribution_release | default(''), ansible_facts.distribution_major_version | default('')])
+          | length > 0)
+         or (ansible_facts.os_family == 'Windows' and 'Windows' in (galaxy_info.platforms | map(attribute='name'))) }}
+
+- name: Distribution not supported
+  ansible.builtin.debug:
+    msg: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }} not supported, role skipped."
+  when: not (__apps_wazuh_agent_supported | bool)

@@ -1,5 +1,10 @@
 ---
-- name: "RedHat | Install wazuh-agent"
+- name: "Check if wazuh-agent is installed"
+  ansible.builtin.stat:
+    path: /var/ossec/bin/wazuh-control
+  register: __wazuh_agent_bin
+
+- name: "Install wazuh-agent"
   ansible.builtin.include_tasks: "setup-{{ ansible_facts.os_family | lower }}.yml"
 
 - name: "Start wazuh-agent"
@@ -8,5 +13,5 @@
     state: started
     enabled: true
   when:
-    - ansible_facts.os_family != "Windows"
     - not wazuh_agent_dl_only|bool
+    - not (ansible_check_mode and not __wazuh_agent_bin.stat.exists)
